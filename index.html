@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ego Manager Online - Neon Edition</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --id-color: #ff4757;
+            --sup-color: #3742fa;
+            --ego-color: #2ed573;
+            --accent: #f1c40f;
+            --text: #f8fafc;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            background-image: radial-gradient(circle at top right, #1e293b, #0f172a);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        #game-box {
+            background: var(--card);
+            padding: 20px;
+            border-radius: 20px;
+            width: 100%;
+            max-width: 450px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        h2 {
+            text-align: center;
+            color: var(--accent);
+            text-transform: uppercase;
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+        }
+
+        .stats-grid {
+            display: grid;
+            gap: 12px;
+            background: rgba(15, 23, 42, 0.6);
+            padding: 15px;
+            border-radius: 16px;
+            margin-bottom: 20px;
+        }
+
+        .stat-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+
+        .bar {
+            height: 10px;
+            background: #334155;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .fill {
+            height: 100%;
+            transition: width 0.8s ease-out;
+        }
+
+        .scenario-box {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 18px;
+            border-radius: 14px;
+            margin: 15px 0;
+            font-size: 1rem;
+            line-height: 1.4;
+            border-left: 4px solid var(--accent);
+            min-height: 80px;
+        }
+
+        .btn-area button {
+            display: block;
+            width: 100%;
+            padding: 14px;
+            margin: 10px 0;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 10px;
+            cursor: pointer;
+            background: #2d3748;
+            color: white;
+            font-size: 0.95rem;
+            transition: 0.2s;
+            text-align: left;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .btn-area button:active {
+            transform: scale(0.98);
+            background: #4a5568;
+        }
+
+        #feedback-area {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 14px;
+            display: none;
+            text-align: center;
+            border: 1px solid var(--accent);
+            background: rgba(241, 196, 15, 0.1);
+        }
+
+        .ego-label {
+            font-weight: bold;
+            text-transform: uppercase;
+            color: var(--accent);
+            font-size: 0.85rem;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        #timer-container {
+            width: 100%;
+            height: 3px;
+            background: rgba(255,255,255,0.1);
+            margin-top: 12px;
+            border-radius: 2px;
+        }
+
+        #timer-bar {
+            height: 100%;
+            background: var(--accent);
+            width: 0%;
+        }
+
+        .footer-note {
+            text-align: center;
+            font-size: 0.65rem;
+            color: #64748b;
+            margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-box">
+    <h2>🧠 Ego Manager</h2>
+    
+    <div class="stats-grid">
+        <div class="stat-item">
+            <div class="stat-header"><span>Ösztönén</span><span id="id-val">50%</span></div>
+            <div class="bar"><div id="id-f" class="fill" style="width:50%; background: var(--id-color);"></div></div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-header"><span>Felettes-én</span><span id="sup-val">50%</span></div>
+            <div class="bar"><div id="sup-f" class="fill" style="width:50%; background: var(--sup-color);"></div></div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-header"><span>Ego Erő</span><span id="ego-val">50%</span></div>
+            <div class="bar"><div id="ego-f" class="fill" style="width:50%; background: var(--ego-color);"></div></div>
+        </div>
+    </div>
+
+    <div class="scenario-box" id="scen-text">Történetek betöltése...</div>
+    <div class="btn-area" id="btn-area"></div>
+
+    <div id="feedback-area">
+        <span class="ego-label" id="ego-type"></span>
+        <div id="feedback-text" style="font-size: 0.9rem;"></div>
+        <div id="timer-container">
+            <div id="timer-bar"></div>
+        </div>
+    </div>
+
+    <div class="footer-note">Freud v3.1 Mobile Fix</div>
+</div>
+
+<script>
+    let stats = { id: 50, sup: 50, ego: 50 };
+    let currentIndex = -1;
+    const waitTime = 7000;
+
+    const database = [
+        { t: "Látsz egy elhagyott 5000 forintost a suli folyosóján. Senki nem lát.", 
+          o: [{n: "Zsebre vágom, szerencsenapom van!", type:"Ösztönén (ID)", d:{id:25, sup:-20, ego:-10}, f:"Az azonnali kielégülés vágya győzött."},
+              {n: "Leadom a titkárságon, hátha keresik.", type:"Felettes-én (SUPEREGO)", d:{id:-10, sup:30, ego:5}, f:"A belső erkölcsi iránytűd vezetett."},
+              {n: "Körülnézek, hátha látom a tulajdonost.", type:"Ego", d:{id:0, sup:10, ego:20}, f:"Az Ego mérlegelte a valós lehetőségeket."}]},
+        { t: "A barátod elárulta egy titkodat. Mit teszel?", 
+          o: [{n: "Bosszúból elmondom az ő titkát is.", type:"Ösztönén (ID)", d:{id:20, sup:-15, ego:-10}, f:"Az indulatvezérelt válaszreakció."},
+              {n: "Nem szólok hozzá, de belül rágódom.", type:"Felettes-én (SUPEREGO)", d:{id:-5, sup:25, ego:-10}, f:"A feszültség elfojtása és befelé fordítása."},
+              {n: "Megbeszélem vele, hogy ez nem volt korrekt.", type:"Ego", d:{id:5, sup:10, ego:25}, f:"Konstruktív megoldás a realitás talaján."}]},
+        { t: "Nagyon fáradt vagy, de még tanulnod kellene.", 
+          o: [{n: "Inkább alszom, a jegy nem számít.", type:"Ösztönén (ID)", d:{id:20, sup:-20, ego:-5}, f:"A test pihenésigénye felülírta a kötelességet."},
+              {n: "Addig nem alszom, amíg mindent meg nem tanulok.", type:"Felettes-én (SUPEREGO)", d:{id:-10, sup:30, ego:5}, f:"A maximalista belső elvárás kényszerített."},
+              {n: "Beosztom az időmet és csak a lényeget nézem át.", type:"Ego", d:{id:5, sup:10, ego:20}, f:"Racionális kompromisszum a cél és az erőforrás között."}]},
+        { t: "Egy idegen beszól neked az utcán.", 
+          o: [{n: "Visszaüvöltök neki valami durvát.", type:"Ösztönén (ID)", d:{id:25, sup:-15, ego:-10}, f:"A védekező ösztön kontrollálatlan feltörése."},
+              {n: "Bűntudatom van, biztos én nézek ki furcsán.", type:"Felettes-én (SUPEREGO)", d:{id:-10, sup:20, ego:-15}, f:"Az önkritika indokolatlan beindulása."},
+              {n: "Tudomást sem veszek róla, megyek tovább.", type:"Ego", d:{id:0, sup:10, ego:25}, f:"Az érzelmi stabilitás megőrzése."}]}
+    ];
+
+    function updateBars() {
+        document.getElementById('id-f').style.width = Math.min(Math.max(stats.id, 5), 100) + "%";
+        document.getElementById('sup-f').style.width = Math.min(Math.max(stats.sup, 5), 100) + "%";
+        document.getElementById('ego-f').style.width = Math.min(Math.max(stats.ego, 5), 100) + "%";
+        
+        document.getElementById('id-val').innerText = stats.id + "%";
+        document.getElementById('sup-val').innerText = stats.sup + "%";
+        document.getElementById('ego-val').innerText = stats.ego + "%";
+    }
+
+    function loadScenario() {
+        document.getElementById('feedback-area').style.display = "none";
+        currentIndex = (currentIndex + 1) % database.length;
+        const s = database[currentIndex];
+        
+        document.getElementById('scen-text').innerText = s.t;
+        const area = document.getElementById('btn-area');
+        area.innerHTML = "";
+        
+        s.o.forEach(o => {
+            const b = document.createElement('button');
+            b.innerText = o.n;
+            b.onclick = () => {
+                stats.id += o.d.id; stats.sup += o.d.sup; stats.ego += o.d.ego;
+                updateBars();
+                
+                document.getElementById('feedback-area').style.display = "block";
+                document.getElementById('ego-type').innerText = "Domináns rész: " + o.type;
+                document.getElementById('feedback-text').innerText = o.f;
+                
+                document.querySelectorAll('.btn-area button').forEach(btn => btn.disabled = true);
+                
+                const timerBar = document.getElementById('timer-bar');
+                timerBar.style.transition = 'none';
+                timerBar.style.width = '100%';
+                
+                setTimeout(() => {
+                    timerBar.style.transition = `width ${waitTime}ms linear`;
+                    timerBar.style.width = '0%';
+                }, 50);
+
+                setTimeout(loadScenario, waitTime);
+            };
+            area.appendChild(b);
+        });
+    }
+
+    window.onload = () => {
+        updateBars();
+        loadScenario();
+    };
+</script>
+</body>
+</html>
